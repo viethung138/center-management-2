@@ -1,9 +1,6 @@
 package com.example.center_management.controller;
 
-import java.util.List;
-
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,11 +39,13 @@ public class CourseController {
     }
 
     @GetMapping
+    // 🔁 CHANGED: thêm query param status để lọc (UPCOMING / ONGOING / COMPLETED)
     public Page<CourseResponse> getAll(
+            @RequestParam(required = false) String status, // 🔁 CHANGED
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size
     ) {
-        return courseService.getAll(page, size);
+        return courseService.getAll(status, page, size);    // 🔁 CHANGED: truyền statusFilter xuống service
     }
 
     @PutMapping("/{id}")

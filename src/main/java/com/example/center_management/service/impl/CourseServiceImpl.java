@@ -58,17 +58,53 @@ public class CourseServiceImpl implements CourseService {
         return toResponse(course);
     }
 
-@Override
+    @Override
     @Transactional(readOnly = true)
-    public Page<CourseResponse> getAll(int page, int size) {
+    public Page<CourseResponse> getAll(String statusFilter, int page, int size) {
 
-        List<CourseResponse> allActiveCourses = courseRepository.findAll()
+        // 1. Lấy tất cả khóa ACTIVE
+        List<Course> activeCourses = courseRepository.findAll()
                 .stream()
-                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
-                .map(this::toResponse)
+                .filter(c -> "ACTIVE".equalsIgnoreCase(c.getStatus()))
                 .toList();
 
-        int total = allActiveCourses.size();
+        LocalDate today = LocalDate.now();
+
+        // 2. Lọc theo trạng thái thời gian
+        List<CourseResponse> filtered = activeCourses.stream()
+            .filter(c -> {
+                if (statusFilter == null || statusFilter.isBlank()) {
+                    // Không truyền status -> không lọc theo thời gian
+                    return true;
+                }
+
+                String upper = statusFilter.toUpperCase();
+
+                // UPCOMING: startDate > hôm nay
+                if ("UPCOMING".equals(upper)) {
+                    return c.getStartDate().isAfter(today);
+                }
+
+                // ONGOING: startDate <= hôm nay <= endDate
+                if ("ONGOING".equals(upper)) {
+                    boolean started = !c.getStartDate().isAfter(today);   // startDate <= today
+                    boolean notEnded = !c.getEndDate().isBefore(today);  // endDate >= today
+                    return started && notEnded;
+                }
+
+                // COMPLETED: endDate < hôm nay
+                if ("COMPLETED".equals(upper)) {
+                    return c.getEndDate().isBefore(today);
+                }
+
+                // Nếu statusFilter không khớp 3 giá trị trên -> không lọc
+                return true;
+            })
+            .map(this::toResponse)
+            .toList();
+
+        // 3. Phân trang thủ công
+        int total = filtered.size();
         int fromIndex = page * size;
 
         if (fromIndex >= total) {
@@ -80,7 +116,7 @@ public class CourseServiceImpl implements CourseService {
         }
 
         int toIndex = Math.min(fromIndex + size, total);
-        List<CourseResponse> pageContent = allActiveCourses.subList(fromIndex, toIndex);
+        List<CourseResponse> pageContent = filtered.subList(fromIndex, toIndex);
 
         return new PageImpl<>(
                 pageContent,
@@ -106,21 +142,22 @@ public class CourseServiceImpl implements CourseService {
         return toResponse(course);
     }
 
-  @Override
+    @Override
     @Transactional
     public void delete(Long id) {
         // ❗ Soft delete: không xóa khỏi DB, chỉ INACTIVE
-        Course  course =  courseRepository.findById(id)
+        Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(" course not found"));
 
         // Nếu muốn, có thể check xem đã INACTIVE chưa
-        if ("INACTIVE".equalsIgnoreCase( course.getStatus())) {
+        if ("INACTIVE".equalsIgnoreCase(course.getStatus())) {
             return; // hoặc throw exception tùy nghiệp vụ
         }
 
         course.setStatus("INACTIVE");
-        courseRepository.save( course);
+        courseRepository.save(course);
     }
+
     private void validateDates(LocalDate start, LocalDate end) {
         if (end.isBefore(start)) {
             throw new BadRequestException("End date must be after start date");

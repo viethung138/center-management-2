@@ -17,5 +17,6 @@ public interface CourseService {
 
     void delete(Long id);
 
-    Page<CourseResponse> getAll(int page, int size);
+    // CHANGED: thêm tham số String status để lọc theo trạng thái thời gian (UPCOMING/ONGOING/COMPLETED)
+    Page<CourseResponse> getAll(String status, int page, int size);
 }
